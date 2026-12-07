@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+            echo "CLAUDE_VOICE_STORE_FILE=release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No signing key: using a temporary debug key"
+          fi
+
+      - name: Build
+        env:
+          CLAUDE_VOICE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          CLAUDE_VOICE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          CLAUDE_VOICE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-voice-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
