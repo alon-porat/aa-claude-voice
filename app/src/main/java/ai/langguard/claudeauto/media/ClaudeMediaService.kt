@@ -194,7 +194,10 @@ class ClaudeMediaService : MediaBrowserService() {
     private fun wakeClaude() {
         if (!trustedCaller()) return
         askPlayAgain = false
-        ClaudeAssistant.wake(this)
+               scope.launch {
+            kotlinx.coroutines.delay(1_500L)
+            ClaudeAssistant.wake(this@ClaudeMediaService)
+        }
     }
 
     /** The session token also reaches apps with notification access, so check every command too. */
